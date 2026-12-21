@@ -47,12 +47,12 @@ Stand der Analyse: Commit `75c0eaf` (Branch `ccr-da7c3d53-youxmo`). Baseline-Bui
 - [x] **T6** `PATCH /api/events/[id]`: Felder-Allowlist + Validierung (Typ, Enum, Ganzzahl-Score, Datum)
 
 ### P2 – Dashboard
-- [ ] **T7** Eventbox: nächste 3 Trainings + nächste 3 Spiele/Turniere mit Art, Tag, Datum, Uhrzeit, Ort
-- [ ] **T8** Aufgabenbox aus echten Daten ableiten (kommende Termine ohne Anwesenheit, Spiele ohne Nominierung, vergangene Spiele ohne Ergebnis)
-- [ ] **T9** Schnellzugriff-Liste prüfen (Links auf kanonische Routen)
+- [x] **T7** Eventbox: nächste 3 Trainings + nächste 3 Spiele/Turniere mit Art, Tag, Datum, Uhrzeit, Ort
+- [x] **T8** Aufgabenbox aus echten Daten ableiten (kommende Termine ohne Anwesenheit, Spiele ohne Nominierung, vergangene Spiele ohne Ergebnis)
+- [x] **T9** Schnellzugriff-Liste prüfen (Links auf kanonische Routen)
 
 ### P3 – Teammanagement
-- [ ] **T10** Spielerliste: jede Spalte sortierbar und filterbar (Name, Jahrgang, Fuß, Gruppe, Nationalität, Eltern)
+- [x] **T10** Spielerliste: jede Spalte sortierbar und filterbar (Name, Jahrgang, Fuß, Gruppe, Nationalität, Eltern)
 - [ ] **T11** Zu-/Absagen-Filter im Beteiligungsraster (`ParticipationGrid`)
 - [ ] **T12** Automatisches Speichern im Beteiligungsraster prüfen und sichtbar machen (Score-Draft)
 
@@ -87,3 +87,10 @@ Stand der Analyse: Commit `75c0eaf` (Branch `ccr-da7c3d53-youxmo`). Baseline-Bui
 - T4: Mobile Bottom-Navigation zeigt jetzt Dashboard, Events, Teammanagement, Organisation, Einstellungen. Dashboard-Aktivzustand nur exakt auf `/`.
 - T5: `GET /api/players` sortiert Nachname → Vorname.
 - T6: Neues Modul `lib/event-validation.js`; `PATCH /api/events/[id]` übernimmt nur Allowlist-Felder, validiert Typ/Datum/Score/Text. 15 Testfälle als Node-Skript geprüft (alle grün).
+- T7: Dashboard-Eventbox zeigt die nächsten 3 Trainings und die nächsten 3 Spiele/Turniere (Art, Tag, Datum, Uhrzeit, Ort). Auswertung in `lib/dashboard-tasks.js`.
+- T8: Aufgabenbox aus echten Termindaten: Anwesenheit fehlt (14 Tage), Kader fehlt (Spiel ohne Nominierung), Ergebnis fehlt (Spiel der letzten 60 Tage). Die API liefert dafür `_count` je Event.
+- T9: Schnellzugriff zeigt nur noch kanonische Routen (`/teammanagement` statt `/squad`).
+- T10: Spielerliste sortierbar (Klick auf Spaltenkopf, Pfeil zeigt Richtung) und pro Spalte filterbar (Text bzw. Auswahl Fuß/Gruppe). Standard: Nachname, dann Vorname. Filter-Zeile bleibt auch bei 0 Treffern sichtbar.
+- Prüfung: Lokale Postgres-16-Instanz (Testdatenbank, nicht im Repo), Produktionsbuild gestartet. API: 13/13 Prüfungen grün (Validierung, Mass-Assignment-Schutz, Persistenz). Browser (Playwright, Desktop + 390 px): 23/23 grün, keine Konsolen-/Seitenfehler.
+- Beim Test gefundene und behobene Fehler in T10: Auswahlfilter verglichen Kleinbuchstaben mit Großbuchstaben (`a` ≠ `A`); Tabelle verschwand bei 0 Treffern samt Filtern.
+

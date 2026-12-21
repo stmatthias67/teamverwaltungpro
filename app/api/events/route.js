@@ -41,6 +41,9 @@ export async function GET(request) {
             player: true,
           },
         },
+        _count: {
+          select: { attendances: true, nominations: true },
+        },
       },
       orderBy: { date: 'asc' },
     });
