@@ -7,6 +7,7 @@
 
 import { prisma } from '@/lib/prisma';
 import { NextResponse } from 'next/server';
+import { normalizeNominations, NominationValidationError } from '@/lib/nomination-validation';
 
 // ============================================================================
 // GET /api/nominations
@@ -226,41 +227,45 @@ export async function PUT(request) {
       );
     }
 
-    // Lösche alte Nominierungen für dieses Event
-    await prisma.nomination.deleteMany({
-      where: { eventId },
-    });
+    // Vollständig prüfen, bevor etwas geschrieben wird
+    const rows = normalizeNominations(nominations);
 
-    // Erstelle neue Nominierungen
-    const created = [];
-    for (const nom of nominations) {
-      const nomination = await prisma.nomination.create({
-        data: {
-          eventId,
-          playerId: nom.playerId,
-          status: nom.status,
-          jerseyNumber: nom.status === 'NOT_NOMINATED' ? null : nom.jerseyNumber,
-          position: nom.position,
-        },
-        include: {
-          player: {
-            select: {
-              firstName: true,
-              lastName: true,
-            },
-          },
-        },
-      });
-      created.push(nomination);
+    const event = await prisma.event.findUnique({ where: { id: eventId }, select: { id: true } });
+    if (!event) {
+      return NextResponse.json({ success: false, message: 'Event nicht gefunden' }, { status: 404 });
     }
+
+    const playerIds = [...new Set(rows.map((r) => r.playerId))];
+    if (playerIds.length > 0) {
+      const found = await prisma.player.count({ where: { id: { in: playerIds } } });
+      if (found !== playerIds.length) {
+        return NextResponse.json({ success: false, message: 'Aufstellung enthält unbekannte Spieler' }, { status: 400 });
+      }
+    }
+
+    // Ersetzen in einer Transaktion: scheitert ein Schritt, bleibt die alte Aufstellung erhalten
+    await prisma.$transaction([
+      prisma.nomination.deleteMany({ where: { eventId } }),
+      prisma.nomination.createMany({
+        data: rows.map((r) => ({ ...r, eventId })),
+      }),
+    ]);
+
+    const created = await prisma.nomination.findMany({
+      where: { eventId },
+      include: { player: { select: { firstName: true, lastName: true } } },
+    });
 
     return NextResponse.json({
       success: true,
       data: created,
       count: created.length,
-      message: `${created.length} Nominierungen erstellt`,
+      message: `${created.length} Nominierungen gespeichert`,
     });
   } catch (error) {
+    if (error instanceof NominationValidationError) {
+      return NextResponse.json({ success: false, message: error.message }, { status: 400 });
+    }
     console.error('Error bulk creating nominations:', error);
     return NextResponse.json(
       {

@@ -39,7 +39,9 @@ model Player {
 
 // ============================================================================
 // EVENT - Training, Spiel, Turnier
-// scoreHome / scoreAway: Ergebnis im Format "00:00" (wird im Frontend geparst)
+// scoreHome / scoreAway: Ergebnis als Ganzzahlen (Single Source of Truth für Spielstand)
+// report: Spielbericht/Trainingsdaten als JSON (Torschützen, Karten, Analyse, Bewertungen, ...)
+//         Struktur und Grenzen prüft lib/event-validation.js (normalizeReport)
 // ============================================================================
 model Event {
   id           String      @id @default(cuid())
@@ -53,6 +55,7 @@ model Event {
   notes        String?
   scoreHome    Int?
   scoreAway    Int?
+  report       Json?
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 

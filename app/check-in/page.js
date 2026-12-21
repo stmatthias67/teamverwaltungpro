@@ -71,7 +71,7 @@ export default function CheckInPage() {
       if (!res.ok) throw new Error('Failed to update attendance');
       loadAttendance(selectedEventId);
     } catch (err) {
-      alert('Fehler: ' + err.message);
+      setError(err.message);
     }
   }
 

@@ -20,6 +20,14 @@ const EXTRA_LINKS = [
   { href: '/settings', label: 'Einstellungen', Icon: Settings },
 ];
 
+// Mobile Bottom-Navigation: alle Hauptbereiche erreichbar (Sidebar ist unter md ausgeblendet)
+const MOBILE_TABS = [
+  { href: '/', label: 'Dashboard', Icon: LayoutDashboard, match: '/' },
+  { href: '/events', label: 'Events', Icon: CalendarDays, match: '/events' },
+  ...MAIN_TABS,
+  { href: '/settings', label: 'Einstellungen', Icon: Settings, match: '/settings' },
+];
+
 export default function RootLayout({ children }) {
   const pathname = usePathname() || '/';
   const [collapsed, setCollapsed] = useState(false);
@@ -38,7 +46,8 @@ export default function RootLayout({ children }) {
     applyTheme(theme);
   }
 
-  const isActive = (match) => pathname.startsWith(match);
+  // '/' ist exakt zu prüfen, sonst wäre das Dashboard auf jeder Seite aktiv
+  const isActive = (match) => (match === '/' ? pathname === '/' : pathname.startsWith(match));
   const isLight = mode === 'LIGHT';
 
   return (
@@ -122,27 +131,18 @@ export default function RootLayout({ children }) {
 
         {/* Mobile Bottom Navigation (< 768px) */}
         <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-deep border-t border-line flex z-40">
-          {MAIN_TABS.map(({ href, label, Icon, match }) => (
+          {MOBILE_TABS.map(({ href, label, Icon, match }) => (
             <Link
               key={href}
               href={href}
-              className={`flex-1 flex flex-col items-center justify-center gap-1 text-[12px] transition-colors duration-150 ease-ui ${
+              className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-1 px-0.5 text-[11px] truncate transition-colors duration-150 ease-ui ${
                 isActive(match) ? 'text-fg' : 'text-muted'
               }`}
             >
               <Icon size={18} strokeWidth={1.5} />
-              {label}
+              <span className="truncate max-w-full">{label}</span>
             </Link>
           ))}
-          <Link
-            href="/settings"
-            className={`flex-1 flex flex-col items-center justify-center gap-1 text-[12px] transition-colors duration-150 ease-ui ${
-              pathname.startsWith('/settings') ? 'text-fg' : 'text-muted'
-            }`}
-          >
-            <Settings size={18} strokeWidth={1.5} />
-            Einstellungen
-          </Link>
         </nav>
       </body>
     </html>

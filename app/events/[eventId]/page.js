@@ -1,7 +1,8 @@
 // app/events/[eventId]/page.js
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import ParentNotify from '@/components/ParentNotify';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -18,7 +19,6 @@ import {
   MapPin,
   Target,
   Square,
-  ArrowLeftRight,
   Star,
   Video,
   Check,
@@ -157,6 +157,63 @@ function AttendanceToggle({ status, onPresent, onAbsent }) {
   );
 }
 
+const MAX_MINUTE = 130;
+
+const EMPTY_EVENT_DATA = {
+  score: { home: 0, away: 0 },
+  scorers: [],
+  cards: [],
+  notes: '',
+  postMatchAnalysis: '',
+  videoLink: '',
+  ratings: {},
+  trainingFocus: '',
+  trainingExercises: [],
+};
+
+// Server -> UI: Spielstand und Notizen kommen vom Event, der Rest aus dem Bericht-JSON
+function hydrateEventData(event) {
+  const r = event.report || {};
+  return {
+    score: { home: event.scoreHome ?? 0, away: event.scoreAway ?? 0 },
+    scorers: r.scorers || [],
+    cards: r.cards || [],
+    notes: event.notes || '',
+    postMatchAnalysis: r.postMatchAnalysis || '',
+    videoLink: r.videoLink || '',
+    ratings: r.ratings || {},
+    trainingFocus: r.trainingFocus || '',
+    trainingExercises: r.trainingExercises || [],
+  };
+}
+
+// UI -> Server: gleicher Schnitt wie in lib/event-validation.js
+function buildPayload(data) {
+  return {
+    scoreHome: data.score.home,
+    scoreAway: data.score.away,
+    notes: data.notes,
+    report: {
+      scorers: data.scorers,
+      cards: data.cards,
+      postMatchAnalysis: data.postMatchAnalysis,
+      videoLink: data.videoLink,
+      ratings: data.ratings,
+      trainingFocus: data.trainingFocus,
+      trainingExercises: data.trainingExercises,
+    },
+  };
+}
+
+function patchEvent(eventId, payload, options = {}) {
+  return fetch(`/api/events/${eventId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    keepalive: options.keepalive || false,
+  });
+}
+
 export default function EventDetailPage() {
   const params = useParams();
   const eventId = params.eventId;
@@ -169,41 +226,25 @@ export default function EventDetailPage() {
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
 
-  // Event Data
-  const [eventData, setEventData] = useState({
-    // Spielstand
-    score: { home: 0, away: 0 },
+  // Berichtsdaten (Auto-Save): Spielstand und Notizen am Event, Rest im Bericht-JSON
+  const [eventData, setEventDataState] = useState(EMPTY_EVENT_DATA);
+  const dirtyRef = useRef(false); // true, sobald der Nutzer etwas geändert hat (Laden speichert nicht)
+  const pendingRef = useRef(null); // neuester Stand, der noch nicht gespeichert wurde
+  const [saveState, setSaveState] = useState({ status: 'idle', message: null });
 
-    // Torschützen
-    scorers: [],
+  function setEventData(next) {
+    dirtyRef.current = true;
+    setEventDataState(next);
+  }
 
-    // Karten
-    cards: [],
-
-    // Einwechslungen
-    substitutions: [],
-
-    // Spielbericht
-    notes: '',
-    postMatchAnalysis: '',
-
-    // Fotos
-    photos: [],
-    videoLink: '',
-
-    // Spieler-Bewertungen (1-5 Sterne)
-    ratings: {},
-
-    // Training spezifisch
-    trainingFocus: '',
-    trainingExercises: [],
-  });
+  // Modal-Entwürfe
+  const [scorerDraft, setScorerDraft] = useState({ playerId: '', minute: '' });
+  const [cardDraft, setCardDraft] = useState({ playerId: '', type: 'YELLOW', minute: '' });
+  const [draftError, setDraftError] = useState(null);
 
   // Modals
   const [showScorerModal, setShowScorerModal] = useState(false);
   const [showCardModal, setShowCardModal] = useState(false);
-  const [showSubstitutionModal, setShowSubstitutionModal] = useState(false);
-  const [showRatingModal, setShowRatingModal] = useState(false);
 
   // Nomination State
   const [nominationField, setNominationField] = useState([]);
@@ -233,6 +274,69 @@ export default function EventDetailPage() {
     }
   }, [selectedFormation]);
 
+  // Auto-Save: nach jeder Änderung 600 ms warten, dann speichern (Debounce)
+  useEffect(() => {
+    if (!dirtyRef.current) return undefined;
+    pendingRef.current = eventData;
+    setSaveState({ status: 'pending', message: null });
+    const timer = setTimeout(() => persistPending(), 600);
+    return () => clearTimeout(timer);
+  }, [eventData]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Beim Verlassen der Seite noch offene Änderungen mit keepalive absenden
+  useEffect(() => {
+    return () => {
+      if (pendingRef.current) {
+        patchEvent(eventId, buildPayload(pendingRef.current), { keepalive: true }).catch(() => {});
+        pendingRef.current = null;
+      }
+    };
+  }, [eventId]);
+
+  async function persistPending() {
+    const snapshot = pendingRef.current;
+    if (!snapshot) return;
+    pendingRef.current = null;
+    setSaveState({ status: 'saving', message: null });
+    try {
+      const res = await patchEvent(eventId, buildPayload(snapshot));
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || 'Speichern fehlgeschlagen');
+      setSaveState({ status: 'saved', message: null });
+    } catch (err) {
+      setSaveState({ status: 'error', message: err.message });
+    }
+  }
+
+  // Modal-Aktionen: Torschütze und Karte mit Validierung hinzufügen
+  function addScorer() {
+    const minute = Number(scorerDraft.minute);
+    if (!scorerDraft.playerId) return setDraftError('Bitte einen Spieler wählen');
+    if (scorerDraft.minute === '' || !Number.isInteger(minute) || minute < 0 || minute > MAX_MINUTE) {
+      return setDraftError(`Minute: ganze Zahl von 0 bis ${MAX_MINUTE}`);
+    }
+    setEventData({ ...eventData, scorers: [...eventData.scorers, { playerId: scorerDraft.playerId, minute }] });
+    setScorerDraft({ playerId: '', minute: '' });
+    setDraftError(null);
+    setShowScorerModal(false);
+  }
+
+  function addCard() {
+    const minute = Number(cardDraft.minute);
+    if (!cardDraft.playerId) return setDraftError('Bitte einen Spieler wählen');
+    if (cardDraft.minute === '' || !Number.isInteger(minute) || minute < 0 || minute > MAX_MINUTE) {
+      return setDraftError(`Minute: ganze Zahl von 0 bis ${MAX_MINUTE}`);
+    }
+    setEventData({ ...eventData, cards: [...eventData.cards, { playerId: cardDraft.playerId, type: cardDraft.type, minute }] });
+    setCardDraft({ playerId: '', type: 'YELLOW', minute: '' });
+    setDraftError(null);
+    setShowCardModal(false);
+  }
+
+  function removeEntry(listKey, index) {
+    setEventData({ ...eventData, [listKey]: eventData[listKey].filter((_, i) => i !== index) });
+  }
+
   async function loadEventData() {
     try {
       setLoading(true);
@@ -253,6 +357,8 @@ export default function EventDetailPage() {
       const attendanceData = await attendanceRes.json();
 
       setEvent(eventData.data);
+      setEventDataState(hydrateEventData(eventData.data));
+      dirtyRef.current = false;
       setPlayers(playersData.data || []);
       setNominations(nominationsData.data || []);
       setAttendance(attendanceData.data || []);
@@ -397,6 +503,15 @@ export default function EventDetailPage() {
         </Link>
       </div>
 
+      {saveState.status !== 'idle' && (
+        <p className="text-[13px] text-muted -mt-3" role="status" aria-live="polite">
+          {saveState.status === 'pending' && 'Änderungen werden gespeichert …'}
+          {saveState.status === 'saving' && 'Wird gespeichert …'}
+          {saveState.status === 'saved' && 'Alle Änderungen gespeichert'}
+          {saveState.status === 'error' && <span className="text-neg">Nicht gespeichert: {saveState.message}</span>}
+        </p>
+      )}
+
       {error && (
         <div className="flex items-center gap-2 p-4 rounded-lg border border-neg/40 text-neg">
           <AlertCircle size={16} strokeWidth={1.5} className="shrink-0" />
@@ -416,6 +531,13 @@ export default function EventDetailPage() {
       {/* OVERVIEW TAB */}
       {activeTab === 'overview' && (
         <div className="space-y-6">
+          <ParentNotify
+            key={event.id}
+            event={event}
+            players={players}
+            nominatedIds={[...nominationField, ...nominationBench]}
+          />
+
           {isMatchOrTournament && (
             <>
               {/* Spielstand */}
@@ -474,7 +596,11 @@ export default function EventDetailPage() {
                     {eventData.scorers.map((scorer, idx) => (
                       <p key={idx} className="flex items-center gap-2">
                         <Target size={14} strokeWidth={1.5} className="shrink-0 text-muted" />
-                        {getPlayerName(scorer.playerId)} <span className="num text-fg2">({scorer.minute}')</span>
+                        <span className="flex-1 min-w-0 truncate">{getPlayerName(scorer.playerId)}</span>
+                        <span className="num text-fg2">({scorer.minute}')</span>
+                        <button type="button" onClick={() => removeEntry('scorers', idx)} className="text-muted hover:text-neg" aria-label="Tor entfernen">
+                          <X size={14} strokeWidth={1.5} />
+                        </button>
                       </p>
                     ))}
                   </div>
@@ -489,7 +615,11 @@ export default function EventDetailPage() {
                     {eventData.cards.map((card, idx) => (
                       <p key={idx} className="flex items-center gap-2">
                         <span className={`inline-block w-2.5 h-3.5 rounded-sm ${card.type === 'YELLOW' ? 'bg-amber-400' : 'bg-neg'}`} />
-                        {getPlayerName(card.playerId)} <span className="num text-fg2">({card.minute}')</span>
+                        <span className="flex-1 min-w-0 truncate">{getPlayerName(card.playerId)}</span>
+                        <span className="num text-fg2">({card.minute}')</span>
+                        <button type="button" onClick={() => removeEntry('cards', idx)} className="text-muted hover:text-neg" aria-label="Karte entfernen">
+                          <X size={14} strokeWidth={1.5} />
+                        </button>
                       </p>
                     ))}
                   </div>
@@ -525,8 +655,7 @@ export default function EventDetailPage() {
             {[
               { label: 'Tor', Icon: Target, onClick: () => setShowScorerModal(true) },
               { label: 'Karte', Icon: Square, onClick: () => setShowCardModal(true) },
-              { label: 'Einwechslung', Icon: ArrowLeftRight, onClick: () => setShowSubstitutionModal(true) },
-              { label: 'Bewertung', Icon: Star, onClick: () => setShowRatingModal(true) },
+              { label: 'Bewertung', Icon: Star, onClick: () => setActiveTab('analysis') },
             ].map(({ label, Icon, onClick }) => (
               <button
                 key={label}
@@ -548,7 +677,7 @@ export default function EventDetailPage() {
                 <p className="text-muted text-sm">Noch keine Ereignisse</p>
               )}
 
-              {[...eventData.scorers, ...eventData.cards, ...eventData.substitutions]
+              {[...eventData.scorers.map((s) => ({ ...s, type: 'GOAL' })), ...eventData.cards]
                 .sort((a, b) => a.minute - b.minute)
                 .map((item, idx) => (
                   <div key={idx} className="flex items-center gap-3 text-sm">
@@ -556,7 +685,6 @@ export default function EventDetailPage() {
                     {item.type === 'GOAL' && <Target size={16} strokeWidth={1.5} className="text-muted" />}
                     {item.type === 'YELLOW' && <span className="inline-block w-2.5 h-3.5 rounded-sm bg-amber-400" />}
                     {item.type === 'RED' && <span className="inline-block w-2.5 h-3.5 rounded-sm bg-neg" />}
-                    {item.type === 'SUB' && <ArrowLeftRight size={16} strokeWidth={1.5} className="text-muted" />}
                     <span className="text-fg">{getPlayerName(item.playerId)}</span>
                   </div>
                 ))}
@@ -899,8 +1027,8 @@ export default function EventDetailPage() {
             </div>
 
             <div className="space-y-4">
-              <select className={inputClass}>
-                <option>Spieler wählen</option>
+              <select className={inputClass} value={scorerDraft.playerId} onChange={(e) => setScorerDraft({ ...scorerDraft, playerId: e.target.value })}>
+                <option value="">Spieler wählen</option>
                 {nominationField.map((playerId) => (
                   <option key={playerId} value={playerId}>
                     {jerseyNumbers[playerId] || '–'} {getPlayerName(playerId)}
@@ -908,13 +1036,27 @@ export default function EventDetailPage() {
                 ))}
               </select>
 
-              <input type="number" placeholder="Minute" className={inputClass} min="0" max="120" />
+              {nominationField.length === 0 && (
+                <p className="text-sm text-muted">Noch keine Feldspieler nominiert. Zuerst im Tab „Nominierung“ aufstellen.</p>
+              )}
+
+              <input
+                type="number"
+                inputMode="numeric"
+                placeholder="Minute"
+                className={inputClass}
+                min="0"
+                max={MAX_MINUTE}
+                value={scorerDraft.minute}
+                onChange={(e) => setScorerDraft({ ...scorerDraft, minute: e.target.value })}
+              />
+              {draftError && <p className="text-neg text-sm">{draftError}</p>}
 
               <div className="flex gap-3 pt-2">
-                <button type="button" onClick={() => setShowScorerModal(false)} className="flex-1 btn btn-secondary">
+                <button type="button" onClick={() => { setDraftError(null); setShowScorerModal(false); }} className="flex-1 btn btn-secondary">
                   Abbrechen
                 </button>
-                <button type="button" className="flex-1 btn btn-primary">
+                <button type="button" onClick={addScorer} className="flex-1 btn btn-primary">
                   Hinzufügen
                 </button>
               </div>
@@ -935,8 +1077,8 @@ export default function EventDetailPage() {
             </div>
 
             <div className="space-y-4">
-              <select className={inputClass}>
-                <option>Spieler wählen</option>
+              <select className={inputClass} value={cardDraft.playerId} onChange={(e) => setCardDraft({ ...cardDraft, playerId: e.target.value })}>
+                <option value="">Spieler wählen</option>
                 {[...nominationField, ...nominationBench].map((playerId) => (
                   <option key={playerId} value={playerId}>
                     {jerseyNumbers[playerId] || '–'} {getPlayerName(playerId)}
@@ -944,18 +1086,32 @@ export default function EventDetailPage() {
                 ))}
               </select>
 
-              <select className={inputClass}>
+              <select className={inputClass} value={cardDraft.type} onChange={(e) => setCardDraft({ ...cardDraft, type: e.target.value })}>
                 <option value="YELLOW">Gelbe Karte</option>
                 <option value="RED">Rote Karte</option>
               </select>
 
-              <input type="number" placeholder="Minute" className={inputClass} min="0" max="120" />
+              {nominationField.length + nominationBench.length === 0 && (
+                <p className="text-sm text-muted">Noch keine Spieler nominiert. Zuerst im Tab „Nominierung“ aufstellen.</p>
+              )}
+
+              <input
+                type="number"
+                inputMode="numeric"
+                placeholder="Minute"
+                className={inputClass}
+                min="0"
+                max={MAX_MINUTE}
+                value={cardDraft.minute}
+                onChange={(e) => setCardDraft({ ...cardDraft, minute: e.target.value })}
+              />
+              {draftError && <p className="text-neg text-sm">{draftError}</p>}
 
               <div className="flex gap-3 pt-2">
-                <button type="button" onClick={() => setShowCardModal(false)} className="flex-1 btn btn-secondary">
+                <button type="button" onClick={() => { setDraftError(null); setShowCardModal(false); }} className="flex-1 btn btn-secondary">
                   Abbrechen
                 </button>
-                <button type="button" className="flex-1 btn btn-primary">
+                <button type="button" onClick={addCard} className="flex-1 btn btn-primary">
                   Hinzufügen
                 </button>
               </div>
