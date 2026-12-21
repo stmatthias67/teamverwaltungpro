@@ -57,9 +57,9 @@ Stand der Analyse: Commit `75c0eaf` (Branch `ccr-da7c3d53-youxmo`). Baseline-Bui
 - [ ] **T12** Automatisches Speichern im Beteiligungsraster prüfen und sichtbar machen (Score-Draft)
 
 ### P4 – Events
-- [ ] **T13** Event-Bericht persistieren: Spielstand, Notizen, Analyse, Torschützen, Karten, Wechsel, Video, Trainingsfokus (Schema-Feld `report Json?`, Auto-Save mit Debounce)
-- [ ] **T14** Spielstand in Event-Detailseite und Beteiligungsraster auf eine Datenquelle zusammenführen
-- [ ] **T15** Torschützen-/Kartenmodale: Minute verdrahten und Eintrag speichern
+- [x] **T13** Event-Bericht persistieren: Spielstand, Notizen, Analyse, Torschützen, Karten, Wechsel, Video, Trainingsfokus (Schema-Feld `report Json?`, Auto-Save mit Debounce)
+- [x] **T14** Spielstand in Event-Detailseite und Beteiligungsraster auf eine Datenquelle zusammenführen
+- [x] **T15** Torschützen-/Kartenmodale: Minute verdrahten und Eintrag speichern
 - [ ] **T16** Spielerbenachrichtigung: WhatsApp-Nachricht je Termin vorbereiten (wa.me, ohne externe API)
 
 ### P5 – Kader & Taktik
@@ -93,4 +93,8 @@ Stand der Analyse: Commit `75c0eaf` (Branch `ccr-da7c3d53-youxmo`). Baseline-Bui
 - T10: Spielerliste sortierbar (Klick auf Spaltenkopf, Pfeil zeigt Richtung) und pro Spalte filterbar (Text bzw. Auswahl Fuß/Gruppe). Standard: Nachname, dann Vorname. Filter-Zeile bleibt auch bei 0 Treffern sichtbar.
 - Prüfung: Lokale Postgres-16-Instanz (Testdatenbank, nicht im Repo), Produktionsbuild gestartet. API: 13/13 Prüfungen grün (Validierung, Mass-Assignment-Schutz, Persistenz). Browser (Playwright, Desktop + 390 px): 23/23 grün, keine Konsolen-/Seitenfehler.
 - Beim Test gefundene und behobene Fehler in T10: Auswahlfilter verglichen Kleinbuchstaben mit Großbuchstaben (`a` ≠ `A`); Tabelle verschwand bei 0 Treffern samt Filtern.
+- T13: Event-Bericht wird gespeichert. Spielstand und Notizen am Event (`scoreHome`, `scoreAway`, `notes`), übrige Berichtsdaten im neuen Feld `Event.report` (JSON). Validierung in `normalizeReport` (Minuten 0–130, Kartentyp, Bewertungen 1–5, Video nur http/https, Listen-Limits). Unbekannte Schlüssel werden verworfen, Spieler-IDs werden gegen die DB geprüft. Auto-Save mit 600 ms Debounce, Statusanzeige, Senden bei Seitenwechsel per `keepalive`. Schema-Änderung ist additiv (nullable), `npm run build` ruft `prisma db push` auf.
+- T14: Spielstand hat nur noch eine Quelle (`Event.scoreHome/scoreAway`). Event-Seite und Beteiligungsübersicht lesen und schreiben dieselben Felder.
+- T15: Tor- und Kartenmodale: Spieler-Auswahl und Minute validiert, Eintrag gespeichert, Einträge entfernbar, Spielverlauf zeigt beides. Leeres Modal erklärt, dass zuerst nominiert werden muss. Tote Schaltflächen „Einwechslung“ (ohne Modal) entfernt; „Bewertung“ öffnet jetzt den Analyse-Tab.
+- Prüfung: API 15/15 (Validierung Bericht), Event-Ablauf im Browser 13/13 (Score, Tor, Karte, Reload, Entfernen, Analyse, ungültiger/gültiger Videolink). Test-DB lokal, Testdaten nur dort.
 

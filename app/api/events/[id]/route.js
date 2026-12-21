@@ -63,6 +63,22 @@ export async function PATCH(request, { params }) {
 
     const data = normalizeEventUpdate(body);
 
+    // Im Bericht genannte Spieler müssen existieren (keine verwaisten Verweise)
+    if (data.report) {
+      const ids = [
+        ...data.report.scorers.map((s) => s.playerId),
+        ...data.report.cards.map((c) => c.playerId),
+        ...Object.keys(data.report.ratings),
+      ];
+      const unique = [...new Set(ids)];
+      if (unique.length > 0) {
+        const found = await prisma.player.count({ where: { id: { in: unique } } });
+        if (found !== unique.length) {
+          return NextResponse.json({ success: false, message: 'Bericht enthält unbekannte Spieler' }, { status: 400 });
+        }
+      }
+    }
+
     const event = await prisma.event.update({
       where: { id },
       data,
