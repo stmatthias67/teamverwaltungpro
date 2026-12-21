@@ -19,6 +19,8 @@ export default function ParticipationGrid({ eventTypes, showScore = false, empty
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [scoreDrafts, setScoreDrafts] = useState({});
+  // Rückmeldungsfilter: Zusagen (mind. 1 x), Absagen (mind. 1 n), ohne Rückmeldung
+  const [responseFilter, setResponseFilter] = useState('ALL');
 
   useEffect(() => {
     load();
@@ -117,13 +119,15 @@ export default function ParticipationGrid({ eventTypes, showScore = false, empty
   async function saveScore(event) {
     const draft = scoreDrafts[event.id];
     if (draft === undefined) return;
-    const m = SCORE_RE.exec(draft);
-    if (!m) {
+    // Leeres Feld entfernt das Ergebnis
+    const cleared = draft.trim() === '';
+    const m = cleared ? null : SCORE_RE.exec(draft);
+    if (!cleared && !m) {
       setError('Ergebnis bitte im Format 00:00 eingeben');
       return;
     }
-    const scoreHome = Number(m[1]);
-    const scoreAway = Number(m[2]);
+    const scoreHome = cleared ? null : Number(m[1]);
+    const scoreAway = cleared ? null : Number(m[2]);
     try {
       const res = await fetch(`/api/events/${event.id}`, {
         method: 'PATCH',
@@ -141,6 +145,17 @@ export default function ParticipationGrid({ eventTypes, showScore = false, empty
       setError(err.message);
     }
   }
+
+  const visiblePlayers = useMemo(() => {
+    return players.filter((p) => {
+      const s = statsById.get(p.id);
+      if (!s || responseFilter === 'ALL') return true;
+      if (responseFilter === 'PRESENT') return s.present > 0;
+      if (responseFilter === 'ABSENT') return s.absent > 0;
+      if (responseFilter === 'NONE') return s.present === 0 && s.absent === 0;
+      return true;
+    });
+  }, [players, statsById, responseFilter]);
 
   const fmtDate = (d) =>
     new Date(d).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
@@ -168,8 +183,18 @@ export default function ParticipationGrid({ eventTypes, showScore = false, empty
         >
           Zeitraum zurücksetzen
         </button>
+        <label className="sm:w-56">
+          <span className="block text-[13px] text-fg2 mb-1.5">Rückmeldung</span>
+          <select value={responseFilter} onChange={(e) => setResponseFilter(e.target.value)}>
+            <option value="ALL">Alle Spieler</option>
+            <option value="PRESENT">Mit Zusage (x)</option>
+            <option value="ABSENT">Mit Absage (n)</option>
+            <option value="NONE">Ohne Rückmeldung</option>
+          </select>
+        </label>
         <div className="text-fg2 num sm:pb-2">
           {columns.length} {columns.length === 1 ? 'Termin' : 'Termine'} im Zeitraum
+          {responseFilter !== 'ALL' && <span className="block text-[13px] text-muted">{visiblePlayers.length} von {players.length} Spielern</span>}
         </div>
       </div>
 
@@ -235,7 +260,12 @@ export default function ParticipationGrid({ eventTypes, showScore = false, empty
             )}
 
             <tbody>
-              {players.map((p) => {
+              {visiblePlayers.length === 0 && (
+                <tr>
+                  <td colSpan={columns.length + 4} className="p-8 text-center text-fg2">Keine Spieler für diese Rückmeldung</td>
+                </tr>
+              )}
+              {visiblePlayers.map((p) => {
                 const s = statsById.get(p.id) || { present: 0, absent: 0, quota: null };
                 return (
                   <tr key={p.id} className="border-t border-line hover:bg-raised/40 transition-colors duration-150 ease-ui">

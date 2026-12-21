@@ -2,6 +2,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import ParentNotify from '@/components/ParentNotify';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -530,6 +531,13 @@ export default function EventDetailPage() {
       {/* OVERVIEW TAB */}
       {activeTab === 'overview' && (
         <div className="space-y-6">
+          <ParentNotify
+            key={event.id}
+            event={event}
+            players={players}
+            nominatedIds={[...nominationField, ...nominationBench]}
+          />
+
           {isMatchOrTournament && (
             <>
               {/* Spielstand */}

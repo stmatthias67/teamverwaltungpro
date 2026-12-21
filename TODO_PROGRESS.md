@@ -53,14 +53,14 @@ Stand der Analyse: Commit `75c0eaf` (Branch `ccr-da7c3d53-youxmo`). Baseline-Bui
 
 ### P3 – Teammanagement
 - [x] **T10** Spielerliste: jede Spalte sortierbar und filterbar (Name, Jahrgang, Fuß, Gruppe, Nationalität, Eltern)
-- [ ] **T11** Zu-/Absagen-Filter im Beteiligungsraster (`ParticipationGrid`)
-- [ ] **T12** Automatisches Speichern im Beteiligungsraster prüfen und sichtbar machen (Score-Draft)
+- [x] **T11** Zu-/Absagen-Filter im Beteiligungsraster (`ParticipationGrid`)
+- [x] **T12** Automatisches Speichern im Beteiligungsraster prüfen und sichtbar machen (Score-Draft)
 
 ### P4 – Events
 - [x] **T13** Event-Bericht persistieren: Spielstand, Notizen, Analyse, Torschützen, Karten, Wechsel, Video, Trainingsfokus (Schema-Feld `report Json?`, Auto-Save mit Debounce)
 - [x] **T14** Spielstand in Event-Detailseite und Beteiligungsraster auf eine Datenquelle zusammenführen
 - [x] **T15** Torschützen-/Kartenmodale: Minute verdrahten und Eintrag speichern
-- [ ] **T16** Spielerbenachrichtigung: WhatsApp-Nachricht je Termin vorbereiten (wa.me, ohne externe API)
+- [x] **T16** Spielerbenachrichtigung: WhatsApp-Nachricht je Termin vorbereiten (wa.me, ohne externe API)
 
 ### P5 – Kader & Taktik
 - [ ] **T17** Positionen TW, LV, RV, IV, DM, ZM, LM, RM, ST, RF, LF im Taktik-Board
@@ -97,4 +97,8 @@ Stand der Analyse: Commit `75c0eaf` (Branch `ccr-da7c3d53-youxmo`). Baseline-Bui
 - T14: Spielstand hat nur noch eine Quelle (`Event.scoreHome/scoreAway`). Event-Seite und Beteiligungsübersicht lesen und schreiben dieselben Felder.
 - T15: Tor- und Kartenmodale: Spieler-Auswahl und Minute validiert, Eintrag gespeichert, Einträge entfernbar, Spielverlauf zeigt beides. Leeres Modal erklärt, dass zuerst nominiert werden muss. Tote Schaltflächen „Einwechslung“ (ohne Modal) entfernt; „Bewertung“ öffnet jetzt den Analyse-Tab.
 - Prüfung: API 15/15 (Validierung Bericht), Event-Ablauf im Browser 13/13 (Score, Tor, Karte, Reload, Entfernen, Analyse, ungültiger/gültiger Videolink). Test-DB lokal, Testdaten nur dort.
+- T11: Beteiligungsraster hat den Filter „Rückmeldung“ (Alle / mit Zusage / mit Absage / ohne Rückmeldung), Zähler „x von y Spielern“.
+- T12: Anwesenheit speichert sofort (x/n), Ergebnis speichert beim Verlassen des Feldes oder mit Enter. Geleertes Ergebnisfeld entfernt das Ergebnis, statt einen Formatfehler zu zeigen.
+- T16: Event-Übersicht: „Eltern benachrichtigen“ mit vorausgefülltem, editierbarem Text und WhatsApp-Link (`wa.me`) pro Elternteil. Keine externe API. Nummern ohne Ländervorwahl (z. B. 0170…) und reine Benutzernamen werden nicht verlinkt, sondern mit Grund angezeigt.
+- Prüfung: Nummern-/Textlogik 11/11 (Node). Browser: Benachrichtigungs-Links für Kreis „Alle Spieler“ korrekt erzeugt; Raster-Filter 7/7; keine Seitenfehler.
 
