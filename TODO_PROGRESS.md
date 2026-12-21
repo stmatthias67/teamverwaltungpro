@@ -63,11 +63,11 @@ Stand der Analyse: Commit `75c0eaf` (Branch `ccr-da7c3d53-youxmo`). Baseline-Bui
 - [x] **T16** Spielerbenachrichtigung: WhatsApp-Nachricht je Termin vorbereiten (wa.me, ohne externe API)
 
 ### P5 – Kader & Taktik
-- [ ] **T17** Positionen TW, LV, RV, IV, DM, ZM, LM, RM, ST, RF, LF im Taktik-Board
-- [ ] **T18** Formationen 5v5, 6v6, 7v7, 9v9, 11v11 vollständig
-- [ ] **T19** Rückennummern und Positionszuweisung je Spiel verifizieren
-- [ ] **T20** Kaderübersicht (Datum, Treffpunkt, Ort, Kader, Spieler) je Event
-- [ ] **T21** Letzte Ansicht und Eingaben bei Seitenwechsel beibehalten
+- [x] **T17** Positionen TW, LV, RV, IV, DM, ZM, LM, RM, ST, RF, LF im Taktik-Board
+- [x] **T18** Formationen 5v5, 6v6, 7v7, 9v9, 11v11 vollständig
+- [x] **T19** Rückennummern und Positionszuweisung je Spiel verifizieren
+- [x] **T20** Kaderübersicht (Datum, Treffpunkt, Ort, Kader, Spieler) je Event
+- [x] **T21** Letzte Ansicht und Eingaben bei Seitenwechsel beibehalten
 
 ### P6 – Weitere Module
 - [ ] **T22** Wetteranzeige im Dashboard (Open-Meteo, Stephanskirchen) – Netzwerk-Zugriff nötig, bitte live prüfen
@@ -101,4 +101,12 @@ Stand der Analyse: Commit `75c0eaf` (Branch `ccr-da7c3d53-youxmo`). Baseline-Bui
 - T12: Anwesenheit speichert sofort (x/n), Ergebnis speichert beim Verlassen des Feldes oder mit Enter. Geleertes Ergebnisfeld entfernt das Ergebnis, statt einen Formatfehler zu zeigen.
 - T16: Event-Übersicht: „Eltern benachrichtigen“ mit vorausgefülltem, editierbarem Text und WhatsApp-Link (`wa.me`) pro Elternteil. Keine externe API. Nummern ohne Ländervorwahl (z. B. 0170…) und reine Benutzernamen werden nicht verlinkt, sondern mit Grund angezeigt.
 - Prüfung: Nummern-/Textlogik 11/11 (Node). Browser: Benachrichtigungs-Links für Kreis „Alle Spieler“ korrekt erzeugt; Raster-Filter 7/7; keine Seitenfehler.
+- T17/T18: Formationen nach Vorgabe für 5v5 (2-1-1, 1-2-1), 6v6 (2-2-1, 2-1-2), 7v7 (2-3-1, 3-2-1), 9v9 (3-3-2, 3-2-3), 11v11 (4-3-3, 4-4-2, 4-2-3-1). Positionen TW, LV, RV, IV, DM, ZM, LM, RM, ST, RF, LF. Gleiche Kürzel werden nummeriert (IV-1, IV-2).
+- T19: Rückennummer je Spieler: Duplikate werden im Client gemeldet, beim Speichern geprüft und serverseitig abgelehnt. Spieler mit Nummer 1 steht automatisch im Tor.
+- T20: Kaderübersicht je Spiel: Datum, Anstoß, Treffpunkt, Ort, Formation, Startelf in Positionsreihenfolge, Ersatzbank, nicht dabei.
+- T21: Zuletzt gewähltes Spiel und Formation bleiben erhalten (`localStorage`, pro Browser). Ungespeicherte Aufstellung wird als Entwurf wiederhergestellt und mit Hinweis angezeigt, bis gespeichert wird.
+- Backend (in dieser Runde mitgeprüft): `PUT /api/nominations` hatte einen Datenverlust-Fehler. Die Aufstellung wurde erst gelöscht, dann Zeile für Zeile neu angelegt, ohne Transaktion. Jetzt: vollständige Prüfung (lib/nomination-validation.js, 13/13 Tests), dann eine Transaktion. API-Test: fehlerhafter Speichervorgang lässt die alte Aufstellung unverändert (8/8).
+- Beim Browser-Test gefunden und behoben: Laufzeitfehler „Cannot access before initialization“, sobald ein Spieler auf dem Feld steht (Kaderübersicht rief `nameOf` zu früh auf).
+- Browser-Test Taktik: 16/16 grün, keine Seitenfehler, mobil ohne Seitenüberlauf.
+- Hinweis: Gespeicherte Aufstellungen mit alten Positionen (AB-/MF-Kürzel) erscheinen nicht mehr auf dem Feld, sondern gelten als „nicht dabei“. Betrifft nur Altdaten aus der vorherigen Formation-Version.
 
