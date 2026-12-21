@@ -20,6 +20,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { splitUpcoming, deriveOpenTasks } from '@/lib/dashboard-tasks';
+import { Thermometer, Wind } from 'lucide-react';
 
 const TYPE_LABEL = { TRAINING: 'Training', MATCH: 'Spiel', TOURNAMENT: 'Turnier' };
 const TYPE_ICON = { TRAINING: Dumbbell, MATCH: Flag, TOURNAMENT: Trophy };
@@ -46,10 +47,24 @@ export default function DashboardPage() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [weather, setWeather] = useState({ status: 'loading', data: null });
 
   useEffect(() => {
     loadDashboardData();
+    loadWeather();
   }, []);
+
+  // Wetter ist unabhängig vom Rest: Fehler blockieren das Dashboard nicht
+  async function loadWeather() {
+    try {
+      const res = await fetch('/api/weather');
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || 'Wetter nicht verfügbar');
+      setWeather({ status: 'ok', data: json.data });
+    } catch {
+      setWeather({ status: 'error', data: null });
+    }
+  }
 
   async function loadDashboardData() {
     try {
@@ -94,6 +109,32 @@ export default function DashboardPage() {
           {error}
         </div>
       )}
+
+      {/* Infobox: Wetter am Vereinsstandort */}
+      <section className="card flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-sm text-fg2">Wetter · Stephanskirchen</p>
+          {weather.status === 'loading' && <p className="text-muted text-[14px] mt-2">Lädt …</p>}
+          {weather.status === 'error' && <p className="text-fg2 text-[14px] mt-2">Wetter derzeit nicht verfügbar</p>}
+          {weather.status === 'ok' && (
+            <p className="text-[14px] text-fg2 mt-2">{weather.data.label}</p>
+          )}
+        </div>
+        {weather.status === 'ok' && (
+          <div className="flex items-center gap-5 text-fg">
+            <span className="flex items-center gap-2">
+              <Thermometer size={16} strokeWidth={1.5} className="text-muted" />
+              <span className="num text-[28px] leading-none font-medium">{weather.data.temperature.toFixed(1).replace('.', ',')} °C</span>
+            </span>
+            {weather.data.windSpeed != null && (
+              <span className="flex items-center gap-2 text-fg2">
+                <Wind size={16} strokeWidth={1.5} className="text-muted" />
+                <span className="num text-[14px]">{weather.data.windSpeed} km/h</span>
+              </span>
+            )}
+          </div>
+        )}
+      </section>
 
       {/* Quick Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

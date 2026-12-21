@@ -70,9 +70,9 @@ Stand der Analyse: Commit `75c0eaf` (Branch `ccr-da7c3d53-youxmo`). Baseline-Bui
 - [x] **T21** Letzte Ansicht und Eingaben bei Seitenwechsel beibehalten
 
 ### P6 – Weitere Module
-- [ ] **T22** Wetteranzeige im Dashboard (Open-Meteo, Stephanskirchen) – Netzwerk-Zugriff nötig, bitte live prüfen
-- [ ] **T23** Trikotwäsche/Jersey-Issues: UI-Verbindung prüfen
-- [ ] **T24** Check-in: `alert()` durch Inline-Fehlerhinweis ersetzen
+- [ ] **T22** Wetteranzeige im Dashboard (Open-Meteo, Stephanskirchen) – umgesetzt und im Fehlerfall geprüft; Live-Abruf BLOCKIERT: `api.open-meteo.com` steht nicht in der Umgebungs-Allowlist (Freigabe durch den Auftraggeber nötig)
+- [x] **T23** Trikotwäsche/Jersey-Issues: UI-Verbindung geprüft (`/api/laundry` und `/api/jersey-issues` 200, Fairness-Ansicht lädt, keine Seitenfehler, mobil ohne Überlauf)
+- [x] **T24** Check-in: `alert()` durch Inline-Fehlerhinweis ersetzen (`setError`)
 
 ### BLOCKED
 - [ ] **B1** Spielerbeurteilung (Modul E) – Excel-Datei und Kriterien fehlen im Repo
@@ -109,4 +109,6 @@ Stand der Analyse: Commit `75c0eaf` (Branch `ccr-da7c3d53-youxmo`). Baseline-Bui
 - Beim Browser-Test gefunden und behoben: Laufzeitfehler „Cannot access before initialization“, sobald ein Spieler auf dem Feld steht (Kaderübersicht rief `nameOf` zu früh auf).
 - Browser-Test Taktik: 16/16 grün, keine Seitenfehler, mobil ohne Seitenüberlauf.
 - Hinweis: Gespeicherte Aufstellungen mit alten Positionen (AB-/MF-Kürzel) erscheinen nicht mehr auf dem Feld, sondern gelten als „nicht dabei“. Betrifft nur Altdaten aus der vorherigen Formation-Version.
-
+- T22: `lib/weather.js` (Mapping WMO-Code → Text, Antwortprüfung) und `app/api/weather/route.js` (Cache 15 min, 502 bei Fehler). Dashboard-Infobox lädt unabhängig von den Termindaten. Unit 8/8. Browser: im Fehlerfall zeigt die Box „Wetter derzeit nicht verfügbar“, Termin-Boxen bleiben intakt, keine Seitenfehler. Live-Abruf nicht geprüft (Host gesperrt).
+- T23/T24: Trikotwäsche-Seite lädt ohne Fehler (Browser). Check-in: Fehler erscheint als Hinweis im Formular statt als `alert()`.
+- Abschluss-Regression: Unit 76/76, API 21/21, Browser 59/59 (Ausgabe in Testskripten, siehe oben); Produktionsbuild grün.
