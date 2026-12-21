@@ -3,11 +3,11 @@ import { prisma } from '@/lib/prisma';
 import { NextResponse } from 'next/server';
 import { normalizePlayer, ValidationError } from '@/lib/player-validation';
 
-// GET /api/players - alle Spieler, sortiert nach Gruppe, Nachname, Vorname
+// GET /api/players - alle Spieler, sortiert nach Nachname, dann Vorname
 export async function GET() {
   try {
     const players = await prisma.player.findMany({
-      orderBy: [{ performanceGroup: 'asc' }, { lastName: 'asc' }, { firstName: 'asc' }],
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
     });
     return NextResponse.json({ success: true, data: players, count: players.length });
   } catch (error) {

@@ -2,6 +2,7 @@
 
 import { prisma } from '@/lib/prisma';
 import { NextResponse } from 'next/server';
+import { normalizeEventUpdate, EventValidationError } from '@/lib/event-validation';
 
 export async function GET(request, { params }) {
   try {
@@ -45,7 +46,6 @@ export async function GET(request, { params }) {
 export async function PATCH(request, { params }) {
   try {
     const { id } = params;
-    const body = await request.json();
 
     if (!id) {
       return NextResponse.json(
@@ -54,9 +54,18 @@ export async function PATCH(request, { params }) {
       );
     }
 
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ success: false, message: 'Ungültiger JSON-Body' }, { status: 400 });
+    }
+
+    const data = normalizeEventUpdate(body);
+
     const event = await prisma.event.update({
       where: { id },
-      data: body,
+      data,
     });
 
     return NextResponse.json({
@@ -65,6 +74,10 @@ export async function PATCH(request, { params }) {
       message: 'Event aktualisiert',
     });
   } catch (error) {
+    if (error instanceof EventValidationError) {
+      return NextResponse.json({ success: false, message: error.message }, { status: 400 });
+    }
+
     console.error('Error updating event:', error);
 
     if (error.code === 'P2025') {

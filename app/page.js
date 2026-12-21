@@ -79,7 +79,7 @@ export default function DashboardPage() {
   ];
 
   const ACTIONS = [
-    { href: '/squad', label: 'Kader', hint: 'Spieler hinzufügen und bearbeiten', Icon: Users },
+    { href: '/teammanagement', label: 'Teammanagement', hint: 'Spieler hinzufügen und bearbeiten', Icon: Users },
     { href: '/events', label: 'Events', hint: 'Training, Spiele, Turniere', Icon: CalendarDays },
     { href: '/check-in', label: 'Check-in', hint: 'Anwesenheit erfassen', Icon: CalendarCheck },
     { href: '/organisation/material', label: 'Material', hint: 'Trikots und Ausrüstung', Icon: Shirt },

@@ -1,0 +1,89 @@
+# TODO_PROGRESS – TeamverwaltungPro
+
+Zentrale Fortschrittsliste. Ein Haken (✅ / `[x]`) steht nur, wenn die Funktion umgesetzt **und** geprüft ist (Build + Code-Verifikation bzw. Test). `BLOCKED` = nicht selbst lösbar, Grund steht daneben.
+
+Stand der Analyse: Commit `75c0eaf` (Branch `ccr-da7c3d53-youxmo`). Baseline-Build (`npm ci`, `prisma generate`, `next build`): ✅ erfolgreich.
+
+---
+
+## Analyse-Befunde (Kurzfassung)
+
+**Bugs / Fehler**
+- `app/tactics/page.js`: greift auf `player.name` und `player.jerseyNumber` zu. Beides existiert im Schema nicht → `player.name.split` wirft, sobald Spieler vorhanden sind (Seite stürzt ab). Die Seite ist außerdem ein Duplikat von `teammanagement/tactics`.
+- Event-Detailseite (`app/events/[eventId]/page.js`): Spielstand, Torschützen, Karten, Wechsel, Spielbericht, Analyse, Bewertungen, Video, Trainingsfokus liegen nur im React-State und werden **nie gespeichert**. Der Spielstand ist vom Spielstand in der Beteiligungsübersicht (`ParticipationGrid`, `Event.scoreHome/scoreAway`) entkoppelt → zwei Wahrheiten.
+- Torschützen-/Kartenmodale: Minuten-Eingabe ist nicht verdrahtet.
+- `PATCH /api/events/[id]` übernimmt den Body ungeprüft (`data: body`) → Mass Assignment, kein Typ- oder Enum-Check.
+- `GET /api/players` sortiert nach Gruppe zuerst, nicht nach Nachname → Vorgabe „Nachname, dann Vorname“ nicht erfüllt.
+- Mobile Bottom-Navigation (`app/layout.js`) enthält nur Teammanagement, Organisation, Einstellungen. Dashboard und Events sind auf Mobilgeräten nicht erreichbar (Sidebar ist `hidden md:flex`).
+- `components/ParticipationGrid.js` nutzt `scoreHome/scoreAway` korrekt, aber der Kommentar im Schema (`Format "00:00"`) ist veraltet.
+
+**Duplikate (gegen Vorgabe „keine doppelten Funktionen“)**
+- `app/squad/page.js` ↔ `app/teammanagement/page.js` (Spielerverwaltung doppelt, Squad ohne Bearbeiten/Sortierung).
+- `app/material/page.js` ↔ `app/organisation/material/page.js` (≈ 890 Zeilen Diff, Duplikat).
+- `app/tactics/page.js` ↔ `app/teammanagement/tactics/page.js` (Duplikat, Fehler oben).
+
+**Fehlende Funktionen laut Anforderungen**
+- Dashboard: Eventbox mit nächsten **3 Trainings** und **3 Spielen/Turnieren** (aktuell nur 1 Event); Aufgabenbox fehlt komplett; Wetter (laut README) fehlt.
+- Teammanagement: Spalten nicht sortier-/filterbar; Filter „Zu-/Absagen“ fehlt; Änderungen werden gespeichert, aber nicht automatisch.
+- Kader/Taktik: Positionen LV, RV, IV, DM, ZM, LM, RM, RF, LF fehlen (vorhanden: TW/AB/MF/ST); Formationen 5v5, 6v6, 7v7, 9v9, 11v11 nur teilweise; Kaderübersicht, Kaderdurchschnitt fehlen.
+- Events: Spielerbenachrichtigungen fehlen; Spielbericht/Analyse/Bewertungen nicht persistiert.
+- Spielerbeurteilung (Modul E) fehlt komplett.
+- Berechtigungen/Auth: Es gibt **keinerlei Authentifizierung** – alle API-Routen sind offen.
+
+**Blockiert**
+- Spielerbeurteilung (Modul E): Die „vorhandene Excel-Datei“ liegt nicht im Repo und ist mir nicht zugänglich. Ohne Kriterien und Gewichtung darf ich keine Kriterien erfinden (keine Fake-Daten).
+- Auth/Berechtigungen: Entscheidung nötig, welches Modell gewünscht ist (z. B. gemeinsames Trainer-Passwort vs. Benutzerkonten). Ändert Architektur und Login-Flow.
+
+---
+
+## Aufgabenliste (priorisiert)
+
+### P1 – Fehler & Duplikate
+- [x] **T1** `/tactics` Absturz beheben und Duplikat entfernen (Redirect auf `/teammanagement/tactics`, Dashboard-Links prüfen)
+- [x] **T2** `/squad` → Redirect auf `/teammanagement` (Duplikat entfernen, Dashboard-Link anpassen)
+- [x] **T3** `/material` → Redirect auf `/organisation/material` (Duplikat entfernen)
+- [x] **T4** Mobile Bottom-Navigation: Dashboard und Events ergänzen
+- [x] **T5** API `GET /api/players`: Sortierung Nachname → Vorname
+- [x] **T6** `PATCH /api/events/[id]`: Felder-Allowlist + Validierung (Typ, Enum, Ganzzahl-Score, Datum)
+
+### P2 – Dashboard
+- [ ] **T7** Eventbox: nächste 3 Trainings + nächste 3 Spiele/Turniere mit Art, Tag, Datum, Uhrzeit, Ort
+- [ ] **T8** Aufgabenbox aus echten Daten ableiten (kommende Termine ohne Anwesenheit, Spiele ohne Nominierung, vergangene Spiele ohne Ergebnis)
+- [ ] **T9** Schnellzugriff-Liste prüfen (Links auf kanonische Routen)
+
+### P3 – Teammanagement
+- [ ] **T10** Spielerliste: jede Spalte sortierbar und filterbar (Name, Jahrgang, Fuß, Gruppe, Nationalität, Eltern)
+- [ ] **T11** Zu-/Absagen-Filter im Beteiligungsraster (`ParticipationGrid`)
+- [ ] **T12** Automatisches Speichern im Beteiligungsraster prüfen und sichtbar machen (Score-Draft)
+
+### P4 – Events
+- [ ] **T13** Event-Bericht persistieren: Spielstand, Notizen, Analyse, Torschützen, Karten, Wechsel, Video, Trainingsfokus (Schema-Feld `report Json?`, Auto-Save mit Debounce)
+- [ ] **T14** Spielstand in Event-Detailseite und Beteiligungsraster auf eine Datenquelle zusammenführen
+- [ ] **T15** Torschützen-/Kartenmodale: Minute verdrahten und Eintrag speichern
+- [ ] **T16** Spielerbenachrichtigung: WhatsApp-Nachricht je Termin vorbereiten (wa.me, ohne externe API)
+
+### P5 – Kader & Taktik
+- [ ] **T17** Positionen TW, LV, RV, IV, DM, ZM, LM, RM, ST, RF, LF im Taktik-Board
+- [ ] **T18** Formationen 5v5, 6v6, 7v7, 9v9, 11v11 vollständig
+- [ ] **T19** Rückennummern und Positionszuweisung je Spiel verifizieren
+- [ ] **T20** Kaderübersicht (Datum, Treffpunkt, Ort, Kader, Spieler) je Event
+- [ ] **T21** Letzte Ansicht und Eingaben bei Seitenwechsel beibehalten
+
+### P6 – Weitere Module
+- [ ] **T22** Wetteranzeige im Dashboard (Open-Meteo, Stephanskirchen) – Netzwerk-Zugriff nötig, bitte live prüfen
+- [ ] **T23** Trikotwäsche/Jersey-Issues: UI-Verbindung prüfen
+- [ ] **T24** Check-in: `alert()` durch Inline-Fehlerhinweis ersetzen
+
+### BLOCKED
+- [ ] **B1** Spielerbeurteilung (Modul E) – Excel-Datei und Kriterien fehlen im Repo
+- [ ] **B2** Authentifizierung / Berechtigungen – Entscheidung des Auftraggebers nötig
+- [ ] **B3** Spielerbenachrichtigung per echter Push/SMS/E-Mail – externer Dienst und Zugangsdaten fehlen (T16 deckt den WhatsApp-Weg ab)
+
+---
+
+## Fortschritt / Log
+
+- T1–T3: Duplikate `app/squad`, `app/tactics` (Absturz: `player.name`), `app/material` entfernt; alte URLs per `next.config.js` umgeleitet. Build grün (26 → 23 Seiten).
+- T4: Mobile Bottom-Navigation zeigt jetzt Dashboard, Events, Teammanagement, Organisation, Einstellungen. Dashboard-Aktivzustand nur exakt auf `/`.
+- T5: `GET /api/players` sortiert Nachname → Vorname.
+- T6: Neues Modul `lib/event-validation.js`; `PATCH /api/events/[id]` übernimmt nur Allowlist-Felder, validiert Typ/Datum/Score/Text. 15 Testfälle als Node-Skript geprüft (alle grün).
